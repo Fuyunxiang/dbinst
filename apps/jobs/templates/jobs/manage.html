@@ -1,0 +1,471 @@
+{% load static %}<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>定时任务管理 - 数据库实例管理系统</title>
+  <style>
+    :root {
+      --bg: #f5f7fa;
+      --card: #ffffff;
+      --border: #e5e7eb;
+      --text: #1f2329;
+      --muted: #6b7280;
+      --primary: #2563eb;
+      --primary-dark: #1d4ed8;
+      --danger: #dc2626;
+      --success: #059669;
+      --warn: #d97706;
+      --radius: 10px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font: 14px/1.6 -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
+    }
+    a { color: var(--primary); text-decoration: none; }
+    .wrap { max-width: 1180px; margin: 0 auto; padding: 28px 20px 60px; }
+    header { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 20px; flex-wrap: wrap; }
+    h1 { font-size: 22px; margin: 0 0 6px; letter-spacing: .2px; }
+    .sub { color: var(--muted); font-size: 13px; }
+    .nav { font-size: 13px; color: var(--muted); }
+    .nav a { margin-left: 14px; }
+
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: 0 1px 2px rgba(16,24,40,.04); }
+    .card-head { display: flex; align-items: center; justify-content: space-between; padding: 14px 18px; border-bottom: 1px solid var(--border); gap: 12px; flex-wrap: wrap; }
+    .card-head h2 { font-size: 15px; margin: 0; font-weight: 600; }
+
+    .badge { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; font-size: 12px; border: 1px solid transparent; }
+    .badge .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+    .badge.on { color: var(--success); background: #ecfdf5; border-color: #a7f3d0; }
+    .badge.off { color: var(--warn); background: #fffbeb; border-color: #fde68a; }
+    .badge.gray { color: var(--muted); background: #f3f4f6; border-color: var(--border); }
+
+    table { width: 100%; border-collapse: collapse; }
+    th, td { text-align: left; padding: 12px 14px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+    th { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); font-weight: 600; background: #fafbfc; }
+    tbody tr:hover { background: #f9fafb; }
+    tbody tr:last-child td { border-bottom: none; }
+    .name { font-weight: 600; }
+    .desc { color: var(--muted); font-size: 12px; margin-top: 2px; }
+    code.cron { background: #f3f4f6; border: 1px solid var(--border); padding: 2px 7px; border-radius: 6px; font-size: 12.5px; font-family: ui-monospace, Consolas, monospace; }
+    .time { color: var(--muted); font-size: 12.5px; white-space: nowrap; }
+
+    button { font-family: inherit; font-size: 13px; border-radius: 7px; border: 1px solid var(--border); background: #fff; color: var(--text); padding: 6px 12px; cursor: pointer; transition: .15s; }
+    button:hover { border-color: #c7cdd6; background: #f9fafb; }
+    button.primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+    button.primary:hover { background: var(--primary-dark); border-color: var(--primary-dark); }
+    button.danger { color: var(--danger); border-color: #fecaca; background: #fff; }
+    button.danger:hover { background: #fef2f2; }
+    button.ghost { border-color: transparent; background: transparent; color: var(--muted); padding: 4px 8px; }
+    button.ghost:hover { background: #f3f4f6; color: var(--text); }
+    button:disabled { opacity: .55; cursor: not-allowed; }
+    .ops { display: flex; gap: 6px; flex-wrap: wrap; }
+
+    .switch { position: relative; display: inline-block; width: 38px; height: 21px; }
+    .switch input { opacity: 0; width: 0; height: 0; }
+    .switch span { position: absolute; inset: 0; background: #d1d5db; border-radius: 999px; cursor: pointer; transition: .2s; }
+    .switch span::after { content: ""; position: absolute; width: 15px; height: 15px; left: 3px; top: 3px; background: #fff; border-radius: 50%; transition: .2s; }
+    .switch input:checked + span { background: var(--success); }
+    .switch input:checked + span::after { transform: translateX(17px); }
+
+    dialog { border: none; border-radius: 12px; padding: 0; width: min(560px, calc(100vw - 32px)); box-shadow: 0 18px 50px rgba(16,24,40,.18); }
+    dialog::backdrop { background: rgba(15,23,42,.45); }
+    .dlg-head { padding: 16px 20px; border-bottom: 1px solid var(--border); font-weight: 600; display: flex; justify-content: space-between; align-items: center; }
+    .dlg-body { padding: 18px 20px; max-height: 65vh; overflow: auto; }
+    .dlg-foot { padding: 14px 20px; border-top: 1px solid var(--border); display: flex; justify-content: flex-end; gap: 10px; }
+    .field { margin-bottom: 14px; }
+    .field label { display: block; font-size: 12.5px; color: var(--muted); margin-bottom: 5px; }
+    .field input[type="text"], .field select, .field textarea {
+      width: 100%; padding: 8px 10px; border: 1px solid var(--border); border-radius: 7px;
+      font: inherit; color: var(--text); background: #fff;
+    }
+    .field input:focus, .field select:focus, .field textarea:focus { outline: 2px solid #bfdbfe; border-color: var(--primary); }
+    .hint { color: var(--muted); font-size: 12px; margin-top: 4px; }
+    .presets { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .presets button { font-size: 12px; padding: 4px 9px; }
+    .check { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+    .check input { width: 15px; height: 15px; }
+
+    pre.log { background: #0f172a; color: #e2e8f0; padding: 12px 14px; border-radius: 8px; overflow: auto; font-size: 12.5px; line-height: 1.55; margin: 8px 0 0; white-space: pre-wrap; word-break: break-word; }
+    .log-item { border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; margin-bottom: 10px; }
+    .log-meta { display: flex; gap: 10px; align-items: center; font-size: 12px; color: var(--muted); flex-wrap: wrap; }
+    .tag { font-size: 11px; padding: 1px 7px; border-radius: 999px; border: 1px solid var(--border); }
+    .tag.ok { color: var(--success); background: #ecfdf5; border-color: #a7f3d0; }
+    .tag.err { color: var(--danger); background: #fef2f2; border-color: #fecaca; }
+
+    #toast { position: fixed; right: 20px; bottom: 24px; display: flex; flex-direction: column; gap: 8px; z-index: 99; }
+    .toast { background: #111827; color: #fff; padding: 10px 14px; border-radius: 8px; font-size: 13px; box-shadow: 0 8px 24px rgba(0,0,0,.18); animation: in .18s ease-out; }
+    .toast.err { background: #b91c1c; }
+    @keyframes in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+    .empty { padding: 40px; text-align: center; color: var(--muted); }
+    .toolbar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>定时任务管理</h1>
+      <div class="sub">
+        共 {{ job_count }} 个任务 · {{ task_count }} 种任务类型 · 修改 cron 保存后立即生效（需调度器进程在运行）
+      </div>
+    </div>
+    <div class="toolbar">
+      <span id="schedStatus" class="badge gray"><i class="dot"></i>检测中…</span>
+      <a class="nav" href="/api/docs/" target="_blank">接口文档</a>
+      <a class="nav" href="/admin/" target="_blank">后台</a>
+    </div>
+  </header>
+
+  <section class="card">
+    <div class="card-head">
+      <h2>任务列表</h2>
+      <div class="toolbar">
+        <button id="btnRefresh" class="ghost">刷新</button>
+        <button id="btnNew" class="primary">+ 新建任务</button>
+      </div>
+    </div>
+    <div style="overflow:auto">
+      <table>
+        <thead>
+          <tr>
+            <th style="min-width:220px">任务</th>
+            <th>cron</th>
+            <th>下次执行</th>
+            <th>上次执行</th>
+            <th style="width:70px">启用</th>
+            <th style="width:230px">操作</th>
+          </tr>
+        </thead>
+        <tbody id="jobRows">
+          <tr><td colspan="6" class="empty">加载中…</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+
+<dialog id="dlgJob">
+  <div class="dlg-head"><span id="dlgTitle">新建任务</span><button class="ghost" data-close>✕</button></div>
+  <div class="dlg-body">
+    <input type="hidden" id="fId" />
+    <div class="field">
+      <label>任务名称</label>
+      <input type="text" id="fName" placeholder="例如：实例密码轮换（12 小时）" />
+    </div>
+    <div class="field">
+      <label>任务类型</label>
+      <select id="fTask"></select>
+      <div class="hint" id="fTaskHint"></div>
+    </div>
+    <div class="field">
+      <label>执行时间（cron：分 时 日 月 周）</label>
+      <input type="text" id="fCron" placeholder="0 */12 * * *" spellcheck="false" />
+      <div class="presets">
+        <button type="button" data-cron="*/5 * * * *">每 5 分钟</button>
+        <button type="button" data-cron="0 * * * *">每小时</button>
+        <button type="button" data-cron="0 */12 * * *">每 12 小时</button>
+        <button type="button" data-cron="0 0 * * *">每天 00:00</button>
+        <button type="button" data-cron="0 2 * * 1">每周一 02:00</button>
+      </div>
+      <div class="hint">也可以直接手填任意 5 段式 cron，例如 <code class="cron">30 1 * * 1-5</code> 表示工作日 01:30。</div>
+    </div>
+    <div class="field">
+      <label>说明</label>
+      <input type="text" id="fDesc" placeholder="可选" />
+    </div>
+    <label class="check"><input type="checkbox" id="fEnabled" checked /> 保存后立即启用</label>
+  </div>
+  <div class="dlg-foot">
+    <button data-close>取消</button>
+    <button class="primary" id="btnSave">保存</button>
+  </div>
+</dialog>
+
+<dialog id="dlgLogs">
+  <div class="dlg-head"><span id="logTitle">执行日志</span><button class="ghost" data-close>✕</button></div>
+  <div class="dlg-body" id="logBody"></div>
+  <div class="dlg-foot"><button data-close>关闭</button></div>
+</dialog>
+
+<div id="toast"></div>
+
+{% verbatim %}
+<script>
+const $ = (id) => document.getElementById(id);
+const state = { jobs: [], types: [] };
+
+function getCookie(name) {
+  const m = document.cookie.match(new RegExp('(^|; )' + name + '=([^;]*)'));
+  return m ? decodeURIComponent(m[2]) : '';
+}
+
+async function api(path, options = {}) {
+  const opts = {
+    headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getCookie('csrftoken') },
+    credentials: 'same-origin',
+    ...options,
+  };
+  if (opts.body && typeof opts.body !== 'string') opts.body = JSON.stringify(opts.body);
+  const res = await fetch(path, opts);
+  const text = await res.text();
+  let data = null;
+  try { data = text ? JSON.parse(text) : null; } catch (e) { data = text; }
+  if (!res.ok) {
+    let msg = (data && (data.detail || data.message)) || ('请求失败（' + res.status + '）');
+    if (data && data.errors) msg += ' ' + JSON.stringify(data.errors);
+    throw new Error(msg);
+  }
+  return data;
+}
+
+function toast(message, isError) {
+  const el = document.createElement('div');
+  el.className = 'toast' + (isError ? ' err' : '');
+  el.textContent = message;
+  $('toast').appendChild(el);
+  setTimeout(() => el.remove(), 3200);
+}
+
+function fmt(value) { return value ? String(value).replace('T', ' ') : '—'; }
+
+function renderJobs() {
+  const rows = $('jobRows');
+  if (!state.jobs.length) {
+    rows.innerHTML = '<tr><td colspan="6" class="empty">还没有任务，点右上角「新建任务」</td></tr>';
+    return;
+  }
+  rows.innerHTML = state.jobs.map((job) => `
+    <tr>
+      <td>
+        <div class="name">${escapeHtml(job.name)}</div>
+        <div class="desc">${escapeHtml(job.task_label || job.task)}${job.description ? ' · ' + escapeHtml(job.description) : ''}</div>
+      </td>
+      <td><code class="cron">${escapeHtml(job.cron)}</code></td>
+      <td class="time">${job.enabled ? fmt(job.next_run_at) : '<span class="badge gray">已停用</span>'}</td>
+      <td class="time">${fmt(job.last_run_at)}</td>
+      <td>
+        <label class="switch">
+          <input type="checkbox" ${job.enabled ? 'checked' : ''} data-toggle="${job.id}" />
+          <span></span>
+        </label>
+      </td>
+      <td>
+        <div class="ops">
+          <button data-run="${job.id}">执行</button>
+          <button data-edit="${job.id}">编辑</button>
+          <button data-logs="${job.id}">日志</button>
+          <button class="danger" data-del="${job.id}">删除</button>
+        </div>
+      </td>
+    </tr>
+  `).join('');
+}
+
+function escapeHtml(text) {
+  return String(text == null ? '' : text).replace(/[&<>"']/g, (c) => (
+    { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
+  ));
+}
+
+async function loadJobs() {
+  const data = await api('/api/jobs/?page_size=100&ordering=task');
+  state.jobs = data.results || data;
+  renderJobs();
+}
+
+async function loadStatus() {
+  try {
+    const s = await api('/api/jobs/scheduler-status/');
+    const el = $('schedStatus');
+    el.className = 'badge ' + (s.running ? 'on' : 'off');
+    const label = s.running
+      ? '运行中 · beat + ' + s.worker_count + ' worker'
+      : (s.beat_running ? 'beat 在线，worker 缺失' : '未检测到 beat / worker');
+    el.innerHTML = '<i class="dot"></i>' + label;
+    el.title = s.hint || '';
+  } catch (e) {
+    $('schedStatus').className = 'badge off';
+    $('schedStatus').innerHTML = '<i class="dot"></i>状态未知';
+  }
+}
+
+async function loadTypes() {
+  state.types = await api('/api/jobs/task-types/');
+  const select = $('fTask');
+  select.innerHTML = state.types
+    .map((t) => `<option value="${t.task}">${escapeHtml(t.label)}</option>`)
+    .join('');
+  select.addEventListener('change', onTypeChange);
+}
+
+function onTypeChange() {
+  const type = state.types.find((t) => t.task === $('fTask').value);
+  if (!type) return;
+  $('fTaskHint').textContent = type.description;
+  if (!$('fCron').value || !$('fId').value) $('fCron').value = type.default_cron;
+}
+
+function openNew() {
+  $('dlgTitle').textContent = '新建任务';
+  $('fId').value = '';
+  $('fName').value = '';
+  $('fDesc').value = '';
+  $('fEnabled').checked = true;
+  $('fTask').disabled = false;
+  onTypeChange();
+  $('fName').value = state.types.length ? state.types[0].label : '';
+  $('dlgJob').showModal();
+}
+
+function openEdit(job) {
+  $('dlgTitle').textContent = '编辑任务';
+  $('fId').value = job.id;
+  $('fName').value = job.name;
+  $('fTask').value = job.task;
+  $('fTask').disabled = true; // 任务类型改了会让历史日志对不上，只允许改时间
+  $('fCron').value = job.cron;
+  $('fDesc').value = job.description || '';
+  $('fEnabled').checked = job.enabled;
+  $('fTaskHint').textContent = job.task_description || '';
+  $('dlgJob').showModal();
+}
+
+async function saveJob() {
+  const id = $('fId').value;
+  const payload = {
+    name: $('fName').value.trim(),
+    task: $('fTask').value,
+    cron: $('fCron').value.trim(),
+    description: $('fDesc').value.trim(),
+    enabled: $('fEnabled').checked,
+  };
+  if (!payload.name) return toast('请填写任务名称', true);
+  if (!payload.cron) return toast('请填写 cron 表达式', true);
+
+  const btn = $('btnSave');
+  btn.disabled = true;
+  try {
+    if (id) {
+      delete payload.task; // 类型不可改
+      await api('/api/jobs/' + id + '/', { method: 'PATCH', body: payload });
+    } else {
+      await api('/api/jobs/', { method: 'POST', body: payload });
+    }
+    $('dlgJob').close();
+    toast('已保存，调度器已同步');
+    loadJobs();
+    loadStatus();
+  } catch (e) {
+    toast(e.message, true);
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function runJob(id) {
+  try {
+    const log = await api('/api/jobs/' + id + '/run/', { method: 'POST' });
+    toast(log.status === 'success' ? '执行成功' : '执行失败，请查看日志', log.status !== 'success');
+    loadJobs();
+    if (log.status !== 'success') showLogs(id);
+  } catch (e) {
+    toast(e.message, true);
+  }
+}
+
+async function toggleJob(id, enabled) {
+  try {
+    await api('/api/jobs/' + id + '/toggle/', { method: 'POST' });
+    toast(enabled ? '已启用' : '已停用');
+    loadJobs();
+    loadStatus();
+  } catch (e) {
+    toast(e.message, true);
+    loadJobs();
+  }
+}
+
+async function deleteJob(id) {
+  const job = state.jobs.find((j) => String(j.id) === String(id));
+  if (!confirm('确认删除任务「' + (job ? job.name : id) + '」？执行日志会一并删除。')) return;
+  try {
+    await api('/api/jobs/' + id + '/', { method: 'DELETE' });
+    toast('已删除');
+    loadJobs();
+    loadStatus();
+  } catch (e) {
+    toast(e.message, true);
+  }
+}
+
+async function showLogs(id) {
+  const job = state.jobs.find((j) => String(j.id) === String(id));
+  $('logTitle').textContent = '执行日志 · ' + (job ? job.name : id);
+  $('logBody').innerHTML = '加载中…';
+  $('dlgLogs').showModal();
+  try {
+    const logs = await api('/api/jobs/' + id + '/logs/?limit=20');
+    if (!logs.length) {
+      $('logBody').innerHTML = '<div class="empty">暂无执行记录</div>';
+      return;
+    }
+    $('logBody').innerHTML = logs.map((log) => `
+      <div class="log-item">
+        <div class="log-meta">
+          <span class="tag ${log.status === 'success' ? 'ok' : 'err'}">${log.status_display}</span>
+          <span>${log.trigger_display}</span>
+          <span>${fmt(log.started_at)}</span>
+          <span>${log.duration_ms == null ? '' : log.duration_ms + ' ms'}</span>
+        </div>
+        <pre class="log">${escapeHtml(log.traceback || log.output || '（无输出）')}</pre>
+      </div>
+    `).join('');
+  } catch (e) {
+    $('logBody').innerHTML = '<div class="empty">' + escapeHtml(e.message) + '</div>';
+  }
+}
+
+// ---------------- 事件绑定
+$('btnRefresh').onclick = () => { loadJobs(); loadStatus(); };
+$('btnNew').onclick = openNew;
+$('btnSave').onclick = saveJob;
+document.querySelectorAll('[data-close]').forEach((btn) => {
+  btn.onclick = () => btn.closest('dialog').close();
+});
+document.querySelectorAll('[data-cron]').forEach((btn) => {
+  btn.onclick = () => { $('fCron').value = btn.dataset.cron; };
+});
+
+$('jobRows').addEventListener('click', (evt) => {
+  const el = evt.target.closest('button');
+  if (!el) return;
+  if (el.dataset.run) runJob(el.dataset.run);
+  if (el.dataset.edit) openEdit(state.jobs.find((j) => String(j.id) === el.dataset.edit));
+  if (el.dataset.logs) showLogs(el.dataset.logs);
+  if (el.dataset.del) deleteJob(el.dataset.del);
+});
+
+$('jobRows').addEventListener('change', (evt) => {
+  const el = evt.target;
+  if (el.dataset.toggle) toggleJob(el.dataset.toggle, el.checked);
+});
+
+(async function init() {
+  try {
+    await loadTypes();
+    await loadJobs();
+    await loadStatus();
+  } catch (e) {
+    $('jobRows').innerHTML = '<tr><td colspan="6" class="empty">加载失败：' + escapeHtml(e.message) + '</td></tr>';
+  }
+  setInterval(loadStatus, 30000);
+})();
+</script>
+{% endverbatim %}
+</body>
+</html>
